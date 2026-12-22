@@ -41,7 +41,7 @@ Il codice aggiunto è in `src/benito/`; nei file originali solo poche righe marc
      quindi le aggiunge il service worker (`COEP: credentialless`, `COOP: same-origin`). Se la pagina è stata aperta
      prima del service worker, lo strumento la ricarica una volta da solo.
 
-## Una schermata per tipo di file (in corso, ramo `claude/project-thread-87c590`)
+## Una schermata per tipo di file
 Codice in `src/benito/workspace/`. Obiettivo: apri un file e trovi tutte le modifiche per quel tipo, senza sottomenu.
 - **Home** (`/`): apri o trascina un file, cerca, tessere per tipo. Si apre subito la schermata del tipo (`workspaceFor` in `kinds.ts`), anche per i file
   condivisi da altre app. PDF e foto insieme vanno a `/pdf`; più video insieme, GIF, SVG e altri tipi a `/condividi`.
