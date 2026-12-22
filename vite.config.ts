@@ -23,14 +23,23 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
       injectManifest: {
-        globPatterns: ['**/*.{js,css,html,png,ico,svg,json,woff2}'],
-        globIgnores: ['**/locales/!(it|en)/**', 'docs-images/**', 'mediapipe/**', 'engines/**'],
+        globPatterns: [
+          '**/*.{js,css,html,png,ico,svg,json,woff2}',
+          'assets/pdf.worker*.mjs'
+        ], // BenitoTools: i PDF si aprono anche offline
+        globIgnores: [
+          '**/locales/!(it|en)/**',
+          'docs-images/**',
+          'mediapipe/**',
+          'engines/**'
+        ],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024
       },
       manifest: {
         name: 'BenitoTools',
         short_name: 'BenitoTools',
-        description: 'Strumenti per file, testo e dati che funzionano nel browser.',
+        description:
+          'Strumenti per file, testo e dati che funzionano nel browser.',
         lang: 'it',
         theme_color: '#1c64f2',
         background_color: '#ffffff',
@@ -38,10 +47,30 @@ export default defineConfig({
         start_url: '.',
         scope: '.',
         icons: [
-          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: 'maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
-          { src: 'maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+          {
+            src: 'icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any'
+          },
+          {
+            src: 'icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any'
+          },
+          {
+            src: 'maskable-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'maskable'
+          },
+          {
+            src: 'maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable'
+          }
         ],
         share_target: {
           action: 'condividi-ricevi',

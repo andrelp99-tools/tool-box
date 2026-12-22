@@ -129,7 +129,7 @@ registerRoute(
 // File pesanti (WASM, modelli, font, librerie da CDN): in cache al primo uso.
 registerRoute(
   ({ url, request }) =>
-    /\.(wasm|onnx|data|traineddata|gz|woff2?|ttf)$/.test(url.pathname) ||
+    /\.(mjs|wasm|onnx|data|traineddata|gz|woff2?|ttf)$/.test(url.pathname) ||
     url.hostname === 'unpkg.com' ||
     url.hostname === 'api.iconify.design' ||
     url.hostname === 'api.simplesvg.com' ||
