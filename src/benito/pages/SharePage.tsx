@@ -22,6 +22,7 @@ import { tools } from '../../tools';
 import { DefinedTool } from '../../tools/defineTool';
 import { validNamespaces } from '../../i18n';
 import { ALL_DOC_INPUT } from '../docs/convert';
+import { workspaceFor } from '../workspace/kinds';
 import {
   cleanupShared,
   deleteSharedEntry,
@@ -122,14 +123,12 @@ export default function SharePage() {
     if (id) {
       getSharedEntry(id)
         .then(async (entry) => {
-          // solo PDF: si va dritti alla schermata con tutte le modifiche
-          if (
-            entry?.files.length &&
-            entry.files.every((f) => kindsOf(f)[0] === 'pdf')
-          ) {
+          // file di un solo tipo: si va dritti alla schermata con tutte le modifiche
+          const to = entry?.files.length && workspaceFor(entry.files);
+          if (entry && to) {
             await deleteSharedEntry(id);
             setPendingFiles(entry.files);
-            navigate('/pdf', { replace: true });
+            navigate(to, { replace: true });
             return;
           }
           setFiles(entry?.files ?? []);

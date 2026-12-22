@@ -1,13 +1,16 @@
 // BenitoTools: apri uno o più audio e trovi tutte le modifiche in un'unica schermata.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet';
+import { useSearchParams } from 'react-router-dom';
 import { setCurrentTool } from '../../currentTool';
-import { addToHistory, formatBytes } from '../../history';
-import { canShareFiles, downloadFile, shareFiles } from '../../share';
+import { addToHistory } from '../../history';
+import { downloadFile } from '../../share';
 import { takePendingFiles } from '../../sharedFiles';
 import { Check, Range } from '../controls';
 import { Frame } from '../Frame';
 import { Ic, IconName } from '../icons';
+import { More } from '../More';
+import { Result } from '../Result';
 import { fmt, useWt } from '../strings';
 import { useDropFiles } from '../useDropFiles';
 import {
@@ -27,13 +30,16 @@ import {
 } from './engine';
 import { useAt } from './strings';
 
-const ACCEPT = ['audio/*', 'video/*'];
+const ACCEPT = ['audio/*', 'video/*', '.opus', '.m4a', '.flac', '.mkv'];
+
+// Il lavoro resta in memoria se si passa a un'altra pagina dell'app e si torna.
+let kept: { clips: Clip[]; e: Edits; format: Format } | null = null;
 const TOOLS: [string, IconName, (keyof Edits)[]][] = [
-  ['taglia', 'crop', ['start', 'end']],
-  ['volume', 'settings', ['volume', 'normalize']],
-  ['sfuma', 'contrast-2', ['fadeIn', 'fadeOut']],
-  ['velocita', 'chevron-right', ['speed']],
-  ['ripeti', 'copy', ['loops']]
+  ['taglia', 'scissors', ['start', 'end']],
+  ['volume', 'volume', ['volume', 'normalize']],
+  ['sfuma', 'ease-in-out', ['fadeIn', 'fadeOut']],
+  ['velocita', 'gauge', ['speed', 'keepPitch']],
+  ['ripeti', 'repeat', ['loops']]
 ];
 
 const time = (s: number) =>
@@ -43,10 +49,11 @@ export default function AudioWorkspace() {
   const wt = useWt();
   const w = wt.pdf;
   const at = useAt();
-  const [clips, setClips] = useState<Clip[]>([]);
-  const [e, setE] = useState<Edits>(NO_EDITS);
+  const [params, setParams] = useSearchParams();
+  const [clips, setClips] = useState<Clip[]>(kept?.clips ?? []);
+  const [e, setE] = useState<Edits>(kept?.e ?? NO_EDITS);
   const [sel, setSel] = useState<string | null>(null);
-  const [format, setFormat] = useState<Format>('mp3');
+  const [format, setFormat] = useState<Format>(kept?.format ?? 'mp3');
   const [stage, setStage] = useState('');
   const [error, setError] = useState('');
   const [failed, setFailed] = useState('');
@@ -60,6 +67,9 @@ export default function AudioWorkspace() {
   const peaks = useMemo(() => (has ? peaksOf(clips, 160) : []), [clips, has]);
 
   useEffect(() => setCurrentTool('audio', 'Audio'), []);
+  useEffect(() => {
+    kept = { clips, e, format };
+  }, [clips, e, format]);
   // ogni modifica rende vecchi il risultato e l'ascolto
   useEffect(() => {
     setResult(null);
@@ -82,15 +92,25 @@ export default function AudioWorkspace() {
     if (good.length) setClips((p) => [...p, ...good]);
   };
   useEffect(() => {
+    const m = params.get('m');
+    if (TOOLS.some(([id]) => id === m)) {
+      setSel(m);
+      setParams({}, { replace: true });
+    }
     const files = takePendingFiles(ACCEPT);
-    if (files.length) open(files);
+    if (files.length) {
+      setClips([]);
+      setE(NO_EDITS);
+      open(files);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const drop = useDropFiles((f) => !busy && open(f));
 
   const set = (v: Partial<Edits>) => setE((p) => ({ ...p, ...v }));
+  // "mantieni il tono" da solo non cambia niente
   const isOn = (keys: (keyof Edits)[]) =>
-    keys.some((k) => e[k] !== NO_EDITS[k]);
+    keys.some((k) => k !== 'keepPitch' && e[k] !== NO_EDITS[k]);
   const reset = (keys: (keyof Edits)[]) =>
     set(Object.fromEntries(keys.map((k) => [k, NO_EDITS[k]])));
   const swap = (i: number, j: number) =>
@@ -192,15 +212,22 @@ export default function AudioWorkspace() {
       );
     if (id === 'velocita')
       return (
-        <Range
-          label={at.speed}
-          value={e.speed}
-          min={0.5}
-          max={2}
-          step={0.05}
-          unit="×"
-          onChange={(speed) => set({ speed })}
-        />
+        <>
+          <Range
+            label={at.speed}
+            value={e.speed}
+            min={0.5}
+            max={2}
+            step={0.05}
+            unit="×"
+            onChange={(speed) => set({ speed })}
+          />
+          <Check
+            label={at.keepPitch}
+            value={e.keepPitch}
+            onChange={(keepPitch) => set({ keepPitch })}
+          />
+        </>
       );
     return (
       <Range
@@ -240,7 +267,10 @@ export default function AudioWorkspace() {
               aria-label={w.close}
               title={w.close}
               onClick={() => {
-                if (!window.confirm(w.closeConfirm)) return;
+                const edited =
+                  clips.length > 1 || TOOLS.some((t) => isOn(t[2]));
+                if (edited && !result && !window.confirm(at.closeConfirm))
+                  return;
                 setClips([]);
                 setE(NO_EDITS);
                 setSel(null);
@@ -268,7 +298,7 @@ export default function AudioWorkspace() {
               <span>{at.openHint}</span>
             </button>
           ) : (
-            <div style={{ width: '100%' }}>
+            <div className="wave">
               <svg
                 viewBox={`0 0 ${peaks.length * 4} 100`}
                 preserveAspectRatio="none"
@@ -292,7 +322,7 @@ export default function AudioWorkspace() {
                 })}
               </svg>
               {clips.map((c, i) => (
-                <div className="fname" key={c.id}>
+                <div className="clip" key={c.id}>
                   <span>
                     {i + 1}. {c.name} ({time(c.buf.duration)})
                   </span>
@@ -327,7 +357,7 @@ export default function AudioWorkspace() {
                   </button>
                 </div>
               ))}
-              <div className="row">
+              <div className="clip" style={{ flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="sbtn"
@@ -343,6 +373,7 @@ export default function AudioWorkspace() {
                   disabled={busy}
                   onClick={listen}
                 >
+                  <Ic n="player-play" />
                   {at.listen}
                 </button>
               </div>
@@ -352,6 +383,26 @@ export default function AudioWorkspace() {
             </div>
           )}
         </div>
+        {has && (
+          <div className="doneb">
+            {TOOLS.some((t) => isOn(t[2])) ? (
+              TOOLS.filter((t) => isOn(t[2])).map(([id, , keys]) => (
+                <button
+                  type="button"
+                  key={id}
+                  disabled={busy}
+                  aria-label={fmt(w.remove, { name: at.tools[id][0] })}
+                  onClick={() => reset(keys)}
+                >
+                  {at.tools[id][0]}
+                  <Ic n="x" />
+                </button>
+              ))
+            ) : (
+              <p>{at.hint}</p>
+            )}
+          </div>
+        )}
       </section>
       <section className="side">
         <div className="tools">
@@ -401,6 +452,11 @@ export default function AudioWorkspace() {
               );
             })}
           </div>
+          <More
+            kind="audio"
+            links={at.links}
+            getFiles={() => clips.map((c) => c.file)}
+          />
         </div>
         <div className="save">
           <h2>{w.saveAs}</h2>
@@ -436,34 +492,7 @@ export default function AudioWorkspace() {
               {failed}
             </p>
           )}
-          {result && (
-            <div role="status">
-              <p className="msg">
-                {fmt(w.saved, {
-                  name: result.name,
-                  size: formatBytes(result.size)
-                })}
-              </p>
-              <div className="row">
-                {canShareFiles([result]) && (
-                  <button
-                    type="button"
-                    className="pl"
-                    onClick={() => shareFiles([result])}
-                  >
-                    {w.share}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="pl"
-                  onClick={() => downloadFile(result, result.name)}
-                >
-                  {w.again}
-                </button>
-              </div>
-            </div>
-          )}
+          {result && <Result file={result} />}
         </div>
       </section>
     </Frame>

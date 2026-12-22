@@ -886,6 +886,137 @@
   user-select: none;
   cursor: crosshair;
 }
+.bt .pg canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 150px;
+  margin: 0 auto;
+}
+/* foto e video: riquadro di ritaglio e anteprima */
+.bt .frame {
+  position: relative;
+  margin: 0 auto;
+  max-width: 100%;
+  line-height: 0;
+}
+.bt .frame > canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.bt .frame > video {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  object-fit: fill;
+  left: 50%;
+  top: 50%;
+}
+.bt .checker {
+  background: repeating-conic-gradient(#d5d5da 0 25%, #fff 0 50%) 0 0 / 20px
+    20px;
+}
+.bt .cropbox {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.bt .cropbox .shade {
+  position: absolute;
+  box-shadow: 0 0 0 4000px #000000a6;
+  pointer-events: none;
+}
+.bt .cropbox .hold {
+  position: absolute;
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+  cursor: move;
+  touch-action: none;
+}
+.bt .cropbox .hold span {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  touch-action: none;
+  border: 0 solid #fff;
+}
+.bt .cropbox .hold :focus-visible,
+.bt .cropbox .hold:focus-visible {
+  outline: 3px solid #ffc833;
+  outline-offset: -3px;
+}
+.bt .cropbox .tl {
+  left: 0;
+  top: 0;
+  border-width: 6px 0 0 6px !important;
+  cursor: nwse-resize;
+}
+.bt .cropbox .tr {
+  right: 0;
+  top: 0;
+  border-width: 6px 6px 0 0 !important;
+  cursor: nesw-resize;
+}
+.bt .cropbox .bl {
+  left: 0;
+  bottom: 0;
+  border-width: 0 0 6px 6px !important;
+  cursor: nesw-resize;
+}
+.bt .cropbox .br {
+  right: 0;
+  bottom: 0;
+  border-width: 0 6px 6px 0 !important;
+  cursor: nwse-resize;
+}
+.bt .play {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 640px);
+  margin: 12px auto 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+.bt .play input {
+  flex: 1;
+  min-width: 0;
+}
+.bt h2.more {
+  margin-top: 24px;
+}
+.bt .seg a.pl {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 14px;
+  text-decoration: none;
+}
+.bt .seg a.pl:hover {
+  background: var(--line);
+}
+.bt .wave {
+  width: 100%;
+}
+.bt .clip {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 8px;
+}
+.bt .clip > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 15px;
+}
 .bt .pager {
   display: flex;
   align-items: center;

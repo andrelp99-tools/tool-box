@@ -2,47 +2,73 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { setCurrentTool } from '../../currentTool';
-import { addToHistory, formatBytes } from '../../history';
-import { canShareFiles, downloadFile, shareFiles } from '../../share';
+import { addToHistory } from '../../history';
+import { downloadFile, shareFiles, toStickerSource } from '../../share';
+import { useBt } from '../../strings';
 import { takePendingFiles } from '../../sharedFiles';
 import { Check, Color, Pick, Range, Seg, Text } from '../controls';
+import { fitRatio, FULL, ratioOf } from '../crop';
+import { CropBox } from '../CropBox';
 import { Frame } from '../Frame';
 import { Ic, IconName } from '../icons';
+import { More } from '../More';
+import { Result } from '../Result';
 import { fmt, useWt } from '../strings';
 import { useDropFiles } from '../useDropFiles';
 import {
+  cutOut,
   EditId,
   EDITS,
   exportPhoto,
+  flip,
   Format,
   FORMATS,
   freshOpts,
+  openPhoto,
   Opts,
-  render
+  Photo,
+  render,
+  turnedSize,
+  turnRight
 } from './engine';
 
 const it = {
   open: 'Apri una foto',
   hint: 'Anche più di una: le modifiche valgono per tutte.',
+  edits: 'Scegli le modifiche: si applicano tutte quando salvi.',
   bad: 'Non riesco ad aprire "{name}".',
   tools: {
     ruota: 'Ruota e rifletti',
     ritaglia: 'Ritaglia',
     misura: 'Ridimensiona',
     colori: 'Luce e colori',
-    scritta: 'Scritta'
+    scritta: 'Scritta',
+    comprimi: 'Comprimi',
+    sfondo: 'Togli sfondo'
   } as Record<EditId, string>,
   turn: 'Ruota di 90°',
   fx: 'Rifletti in orizzontale',
   fy: 'Rifletti in verticale',
   ratio: 'Proporzioni',
   free: 'Libere',
-  l: 'Sinistra',
-  t: 'Sopra',
-  r: 'Destra',
-  b: 'Sotto',
+  box: 'Riquadro di ritaglio',
+  boxHint: 'Trascina il riquadro o i suoi angoli sulla foto.',
+  round: 'Cerchio (salva in PNG o WebP)',
+  custom: 'Altra misura in pixel',
+  smaller: 'Le foto già più piccole restano come sono.',
+  kb: 'Peso massimo per foto',
+  noKb: 'Nessuno',
+  kbHint: 'Abbasso qualità e misure solo quanto serve.',
+  bgHint:
+    'Al primo uso scarica il motore da internet, poi lavora sul dispositivo. Vale per la foto che vedi.',
+  bgGo: 'Togli sfondo',
+  bgLoad: 'Scarico il motore… {p}%',
+  bgBusy: 'Tolgo lo sfondo…',
+  bgBack: 'Rimetti lo sfondo',
+  bgFail: 'Sfondo non tolto. Serve internet la prima volta. ({msg})',
+  drop: 'Togli questa foto',
   max: 'Lato lungo massimo',
   orig: 'Originale',
   lum: 'Luminosità',
@@ -66,34 +92,50 @@ const it = {
   more: 'Altri strumenti',
   photo: 'Foto',
   saving: 'Salvo {i} di {n}…',
-  links: [
-    'Togli sfondo',
-    'Leggi testo (OCR)',
-    'Sfoca volti',
-    'Ritaglia per social',
-    'Editor avanzato'
-  ]
+  links: {
+    'image-generic/image-to-text': 'Leggi testo (OCR)',
+    'image-generic/proteggi-foto': 'Sfoca volti',
+    'image-generic/ritaglia-social': 'Ritaglia per social',
+    'image-generic/editor': 'Editor avanzato',
+    'image-generic/palette': 'Palette colori',
+    'image-generic/leggi-qr': 'Leggi QR'
+  }
 };
 const en: typeof it = {
   open: 'Open a photo',
   hint: 'More than one is fine: edits apply to all.',
+  edits: 'Choose the edits: they all apply when you save.',
   bad: 'Cannot open "{name}".',
   tools: {
     ruota: 'Rotate and flip',
     ritaglia: 'Crop',
     misura: 'Resize',
     colori: 'Light and colour',
-    scritta: 'Text'
+    scritta: 'Text',
+    comprimi: 'Compress',
+    sfondo: 'Remove background'
   },
   turn: 'Rotate 90°',
   fx: 'Flip horizontally',
   fy: 'Flip vertically',
   ratio: 'Aspect ratio',
   free: 'Free',
-  l: 'Left',
-  t: 'Top',
-  r: 'Right',
-  b: 'Bottom',
+  box: 'Crop box',
+  boxHint: 'Drag the box or its corners on the photo.',
+  round: 'Circle (save as PNG or WebP)',
+  custom: 'Other size in pixels',
+  smaller: 'Photos that are already smaller stay as they are.',
+  kb: 'Maximum weight per photo',
+  noKb: 'None',
+  kbHint: 'Quality and size go down only as much as needed.',
+  bgHint:
+    'The first time it downloads the engine, then it works on the device. It applies to the photo you see.',
+  bgGo: 'Remove background',
+  bgLoad: 'Downloading the engine… {p}%',
+  bgBusy: 'Removing the background…',
+  bgBack: 'Put the background back',
+  bgFail: 'Background not removed. The first time needs internet. ({msg})',
+  drop: 'Remove this photo',
   max: 'Longest side',
   orig: 'Original',
   lum: 'Brightness',
@@ -117,33 +159,26 @@ const en: typeof it = {
   more: 'More tools',
   photo: 'Photo',
   saving: 'Saving {i} of {n}…',
-  links: [
-    'Remove background',
-    'Read text (OCR)',
-    'Blur faces',
-    'Crop for social',
-    'Advanced editor'
-  ]
+  links: {
+    'image-generic/image-to-text': 'Read text (OCR)',
+    'image-generic/proteggi-foto': 'Blur faces',
+    'image-generic/ritaglia-social': 'Crop for social',
+    'image-generic/editor': 'Advanced editor',
+    'image-generic/palette': 'Color palette',
+    'image-generic/leggi-qr': 'Read QR'
+  }
 };
-const PATHS = [
-  'remove-background',
-  'image-to-text',
-  'proteggi-foto',
-  'ritaglia-social',
-  'editor'
-];
 const ICONS: Record<EditId, IconName> = {
   ruota: 'rotate-clockwise',
   ritaglia: 'crop',
-  misura: 'arrows-exchange',
-  colori: 'contrast-2',
-  scritta: 'rubber-stamp'
+  misura: 'dimensions',
+  colori: 'adjustments',
+  scritta: 'typography',
+  comprimi: 'file-zip',
+  sfondo: 'background'
 };
 
-interface Photo {
-  file: File;
-  img: ImageBitmap;
-}
+const ACCEPT = ['image/*', '.heic', '.heif', '.tif', '.tiff', '.avif'];
 interface Kept {
   photos: Photo[];
   opts: Opts;
@@ -156,34 +191,24 @@ function Preview({
   photo,
   opts,
   limit,
+  whole = false,
   label
 }: {
   photo: Photo;
   opts: Opts;
   limit: number;
+  whole?: boolean;
   label: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const c = render(photo.img, opts, limit);
+    const c = render(photo.small, opts, { limit, whole });
     const el = ref.current!;
     el.width = c.width;
     el.height = c.height;
     el.getContext('2d')!.drawImage(c, 0, 0);
-  }, [photo, opts, limit]);
-  return (
-    <canvas
-      ref={ref}
-      role="img"
-      aria-label={label}
-      style={{
-        maxWidth: '100%',
-        maxHeight: limit > 400 ? '62dvh' : 150,
-        display: 'block',
-        margin: '0 auto'
-      }}
-    />
-  );
+  }, [photo, opts, limit, whole]);
+  return <canvas ref={ref} role="img" aria-label={label} />;
 }
 
 export default function FotoWorkspace() {
@@ -195,6 +220,8 @@ export default function FotoWorkspace() {
   );
   const [sel, setSel] = useState<EditId | null>(null);
   const [cur, setCur] = useState(0);
+  const bt = useBt();
+  const [params, setParams] = useSearchParams();
   const [error, setError] = useState('');
   const [stage, setStage] = useState('');
   const [result, setResult] = useState<{ file: File; files: File[] } | null>(
@@ -212,18 +239,26 @@ export default function FotoWorkspace() {
   const openFiles = async (files: File[]) => {
     setError('');
     setResult(null);
+    setStage(w.opening);
     const add: Photo[] = [];
     for (const file of files)
       try {
-        add.push({ file, img: await createImageBitmap(file) });
-      } catch {
+        add.push(await openPhoto(file));
+      } catch (e) {
+        console.error(e);
         setError(fmt(x.bad, { name: file.name }));
       }
+    setStage('');
     setS((p) => ({ ...p, photos: [...p.photos, ...add] }));
   };
   useEffect(() => {
     setCurrentTool('image-generic', 'Foto');
-    const f = takePendingFiles(['image/*']);
+    const f = takePendingFiles(ACCEPT);
+    const m = params.get('m') as EditId;
+    if (EDITS.includes(m)) {
+      setSel(m);
+      setParams({}, { replace: true });
+    }
     if (f.length) {
       setS((p) => ({ ...p, photos: [], opts: freshOpts() }));
       openFiles(f);
@@ -235,11 +270,59 @@ export default function FotoWorkspace() {
     setResult(null);
     setS((p) => ({ ...p, opts: { ...p.opts, [id]: { ...p.opts[id], ...v } } }));
   };
+  const change = (f: (o: Opts) => Opts) => {
+    setResult(null);
+    setS((p) => ({ ...p, opts: f(p.opts) }));
+  };
   const isOn = (id: EditId) =>
-    JSON.stringify(opts[id]) !== JSON.stringify(freshOpts()[id]);
+    id === 'sfondo'
+      ? photos.some((p) => p.before)
+      : JSON.stringify(opts[id]) !== JSON.stringify(freshOpts()[id]);
+  const swap = (old: Photo, next: Photo) => {
+    setResult(null);
+    setS((p) => ({
+      ...p,
+      photos: p.photos.map((q) => (q === old ? next : q))
+    }));
+  };
+  const restore = (p: Photo) => {
+    if (p.before) swap(p, { file: p.file, ...p.before });
+  };
+  const cut = async () => {
+    setError('');
+    setStage(x.bgBusy);
+    try {
+      swap(
+        now,
+        await cutOut(now, (d) =>
+          setStage(d < 1 ? fmt(x.bgLoad, { p: Math.round(d * 100) }) : x.bgBusy)
+        )
+      );
+      // il JPG riempirebbe di bianco la parte tolta
+      setS((p) => (p.format === 'jpg' ? { ...p, format: 'png' } : p));
+    } catch (e) {
+      console.error(e);
+      setError(fmt(x.bgFail, { msg: (e as Error).message }));
+    } finally {
+      setStage('');
+    }
+  };
   const reset = (id: EditId) => {
-    set(id, freshOpts()[id]);
+    if (id === 'sfondo') photos.forEach(restore);
+    else if (id === 'ruota')
+      // il ritaglio era sulla foto girata: da dritta non varrebbe più
+      change((o) => ({
+        ...o,
+        ruota: freshOpts().ruota,
+        ritaglia: isOn('ruota') ? freshOpts().ritaglia : o.ritaglia
+      }));
+    else set(id, freshOpts()[id]);
     setSel(null);
+  };
+  const dropPhoto = () => {
+    setResult(null);
+    setS((p) => ({ ...p, photos: p.photos.filter((q) => q !== now) }));
+    setCur(0);
   };
   const close = () => {
     if (EDITS.some(isOn) && !result && !window.confirm(w.closeConfirm)) return;
@@ -283,11 +366,19 @@ export default function FotoWorkspace() {
       setStage('');
     }
   };
-  const share = async () => {
-    const list = canShareFiles(result!.files) ? result!.files : [result!.file];
-    if (canShareFiles(list)) await shareFiles(list);
-    else downloadFile(result!.file, result!.file.name);
-  };
+  const sticker = async () =>
+    shareFiles(await Promise.all(result!.files.map(toStickerSource)));
+  const cropping = sel === 'ritaglia';
+  const [W, H] = now ? turnedSize(now.img, opts) : [1, 1];
+  const ratio = ratioOf(opts.ritaglia.ratio);
+  const area = fitRatio(
+    cropping ? FULL : opts.ritaglia.rect,
+    cropping ? 0 : ratio,
+    W,
+    H
+  );
+  /** larghezza / altezza di quello che si vede */
+  const shown = (area.w * W) / (area.h * H);
 
   const panel = (id: EditId) => {
     if (id === 'ruota')
@@ -297,7 +388,7 @@ export default function FotoWorkspace() {
             <button
               type="button"
               className="pl"
-              onClick={() => set('ruota', { rot: (opts.ruota.rot + 90) % 360 })}
+              onClick={() => change(turnRight)}
             >
               {x.turn}
             </button>
@@ -305,18 +396,19 @@ export default function FotoWorkspace() {
           <Check
             label={x.fx}
             value={opts.ruota.flipX}
-            onChange={(flipX) => set('ruota', { flipX })}
+            onChange={() => change((o) => flip(o, 'x'))}
           />
           <Check
             label={x.fy}
             value={opts.ruota.flipY}
-            onChange={(flipY) => set('ruota', { flipY })}
+            onChange={() => change((o) => flip(o, 'y'))}
           />
         </>
       );
     if (id === 'ritaglia')
       return (
         <>
+          <p>{x.boxHint}</p>
           <Seg
             label={x.ratio}
             value={opts.ritaglia.ratio}
@@ -329,36 +421,86 @@ export default function FotoWorkspace() {
               ['9:16', '9:16'],
               ['4:5', '4:5']
             ]}
-            onChange={(ratio) => set('ritaglia', { ratio })}
+            onChange={(v) =>
+              set('ritaglia', {
+                ratio: v,
+                rect: fitRatio(v ? FULL : opts.ritaglia.rect, ratioOf(v), W, H)
+              })
+            }
           />
-          {(['l', 'r', 't', 'b'] as const).map((k) => (
-            <Range
-              key={k}
-              label={x[k]}
-              value={opts.ritaglia[k]}
-              min={0}
-              max={49}
-              unit="%"
-              onChange={(v) => set('ritaglia', { [k]: v })}
-            />
-          ))}
+          <Check
+            label={x.round}
+            value={opts.ritaglia.round}
+            onChange={(round) => {
+              set('ritaglia', { round });
+              if (round && s.format === 'jpg')
+                setS((p) => ({ ...p, format: 'png' }));
+            }}
+          />
         </>
       );
     if (id === 'misura')
       return (
-        <Seg
-          label={x.max}
-          value={opts.misura.max}
-          options={[
-            [0, x.orig],
-            [3000, '3000 px'],
-            [1920, '1920 px'],
-            [1280, '1280 px'],
-            [800, '800 px'],
-            [512, '512 px']
-          ]}
-          onChange={(max) => set('misura', { max })}
-        />
+        <>
+          <Seg
+            label={x.max}
+            value={opts.misura.max}
+            options={[
+              [0, x.orig],
+              [3000, '3000 px'],
+              [1920, '1920 px'],
+              [1280, '1280 px'],
+              [800, '800 px'],
+              [512, '512 px']
+            ]}
+            onChange={(max) => set('misura', { max })}
+          />
+          <Text
+            label={x.custom}
+            type="number"
+            value={opts.misura.max ? String(opts.misura.max) : ''}
+            hint={x.smaller}
+            onChange={(v) =>
+              set('misura', {
+                max: Math.min(20000, Math.max(0, Math.round(Number(v) || 0)))
+              })
+            }
+          />
+        </>
+      );
+    if (id === 'comprimi')
+      return (
+        <>
+          <Seg
+            label={x.kb}
+            value={opts.comprimi.kb}
+            options={[
+              [0, x.noKb],
+              [200, '200 KB'],
+              [500, '500 KB'],
+              [1024, '1 MB'],
+              [2048, '2 MB']
+            ]}
+            onChange={(kb) => set('comprimi', { kb })}
+          />
+          <p>{x.kbHint}</p>
+        </>
+      );
+    if (id === 'sfondo')
+      return (
+        <>
+          <p>{x.bgHint}</p>
+          <div className="row">
+            <button
+              type="button"
+              className="pl"
+              disabled={busy}
+              onClick={() => (now.before ? restore(now) : cut())}
+            >
+              {busy ? stage : now.before ? x.bgBack : x.bgGo}
+            </button>
+          </div>
+        </>
       );
     if (id === 'colori')
       return (
@@ -440,7 +582,7 @@ export default function FotoWorkspace() {
         hidden
         multiple
         type="file"
-        accept="image/*"
+        accept={ACCEPT.join(',')}
         onChange={(e) => {
           const f = [...(e.target.files ?? [])];
           e.target.value = '';
@@ -454,6 +596,18 @@ export default function FotoWorkspace() {
             <span>
               {cur + 1} / {photos.length}
             </span>
+            {photos.length > 1 && (
+              <button
+                type="button"
+                className="sbtn"
+                disabled={busy}
+                onClick={dropPhoto}
+                aria-label={x.drop}
+                title={x.drop}
+              >
+                <Ic n="trash" />
+              </button>
+            )}
             <button
               type="button"
               className="sbtn"
@@ -479,17 +633,36 @@ export default function FotoWorkspace() {
               onClick={() => input.current!.click()}
             >
               <Ic n="upload" />
-              <h2>{x.open}</h2>
+              <h2>{stage || x.open}</h2>
               <span>{x.hint}</span>
             </button>
           ) : (
             <>
-              <Preview
-                photo={now}
-                opts={opts}
-                limit={1200}
-                label={now.file.name}
-              />
+              <div
+                className={`frame ${
+                  now.before || opts.ritaglia.round ? 'checker' : ''
+                }`}
+                style={{ width: `min(100%, calc(58dvh * ${shown}))` }}
+              >
+                <Preview
+                  photo={now}
+                  opts={opts}
+                  limit={1400}
+                  whole={cropping}
+                  label={now.file.name}
+                />
+                {cropping && (
+                  <CropBox
+                    rect={fitRatio(opts.ritaglia.rect, ratio, W, H)}
+                    ratio={ratio}
+                    W={W}
+                    H={H}
+                    round={opts.ritaglia.round}
+                    label={x.box}
+                    onChange={(rect) => set('ritaglia', { rect })}
+                  />
+                )}
+              </div>
               <div className="pages" style={{ marginTop: 16 }}>
                 {photos.length > 1 &&
                   photos.map((p, i) => (
@@ -518,6 +691,26 @@ export default function FotoWorkspace() {
             </>
           )}
         </div>
+        {has && (
+          <div className="doneb">
+            {EDITS.some(isOn) ? (
+              EDITS.filter(isOn).map((id) => (
+                <button
+                  type="button"
+                  key={id}
+                  disabled={busy}
+                  aria-label={fmt(w.remove, { name: x.tools[id] })}
+                  onClick={() => reset(id)}
+                >
+                  {x.tools[id]}
+                  <Ic n="x" />
+                </button>
+              ))
+            ) : (
+              <p>{x.edits}</p>
+            )}
+          </div>
+        )}
       </section>
       <section className="side">
         <div className="tools">
@@ -560,14 +753,11 @@ export default function FotoWorkspace() {
               </React.Fragment>
             ))}
           </div>
-          <h2 style={{ marginTop: 20 }}>{x.more}</h2>
-          <div className="seg">
-            {PATHS.map((p, i) => (
-              <Link key={p} className="pl" to={`/image-generic/${p}`}>
-                {x.links[i]}
-              </Link>
-            ))}
-          </div>
+          <More
+            kind="foto"
+            links={x.links}
+            getFiles={() => photos.map((p) => p.file)}
+          />
         </div>
         <div className="save">
           <h2>{w.saveAs}</h2>
@@ -613,26 +803,11 @@ export default function FotoWorkspace() {
             {stage || x.meta}
           </p>
           {result && (
-            <div role="status">
-              <p className="msg">
-                {fmt(w.saved, {
-                  name: result.file.name,
-                  size: formatBytes(result.file.size)
-                })}
-              </p>
-              <div className="row">
-                <button type="button" className="pl" onClick={share}>
-                  {w.share}
-                </button>
-                <button
-                  type="button"
-                  className="pl"
-                  onClick={() => downloadFile(result.file, result.file.name)}
-                >
-                  {w.again}
-                </button>
-              </div>
-            </div>
+            <Result file={result.file} files={result.files}>
+              <button type="button" className="pl" onClick={sticker}>
+                {bt.result.sticker}
+              </button>
+            </Result>
           )}
         </div>
       </section>

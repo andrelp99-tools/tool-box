@@ -1,145 +1,133 @@
 // BenitoTools: apri un video e trovi tutte le modifiche in un'unica schermata, con un solo salvataggio.
 import React, { useEffect, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet';
-import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import type { MediaInfo } from '../../convert/media';
 import { setCurrentTool } from '../../currentTool';
 import { addToHistory, formatBytes } from '../../history';
-import { canShareFiles, downloadFile, shareFiles } from '../../share';
-import { setPendingFiles, takePendingFiles } from '../../sharedFiles';
+import { downloadFile } from '../../share';
+import { takePendingFiles } from '../../sharedFiles';
 import { Check, Range, Seg } from '../controls';
+import {
+  fitRatio,
+  flipCrop,
+  FULL,
+  isFull,
+  ratioOf,
+  turnCrop,
+  turnRatio
+} from '../crop';
+import { CropBox } from '../CropBox';
 import { Frame } from '../Frame';
 import { Ic, IconName } from '../icons';
+import { More } from '../More';
+import { Result } from '../Result';
 import { fmt, useWt } from '../strings';
 import { useDropFiles } from '../useDropFiles';
 import type { VideoEdits, VideoFormat } from './engine';
+import { useVt } from './strings';
 
-const it = {
-  open: 'Apri un video',
-  openHint: 'Resta sul tuo dispositivo.',
-  bad: 'Non riesco ad aprire "{name}" come video.',
-  hint: 'Scegli le modifiche: si applicano tutte quando salvi.',
-  noPreview: 'Il browser non mostra l’anteprima, ma puoi provare a salvare.',
-  closeConfirm: 'Chiudere il video? Le modifiche non salvate vanno perse.',
-  taglia: 'Taglia',
-  ruota: 'Ruota e specchia',
-  misura: 'Ridimensiona',
-  comprimi: 'Comprimi',
-  muto: 'Togli audio',
-  start: 'Inizio',
-  end: 'Fine',
-  length: 'Durata: {t}',
-  flip: 'Specchia in orizzontale',
-  turn: 'Rotazione',
-  side: 'Lato lungo massimo',
-  quality: 'Qualità',
-  low: 'Bassa',
-  medium: 'Media',
-  high: 'Alta',
-  muteHint: 'Il video salvato non avrà audio.',
-  audioOnly: 'Solo audio (MP3)',
-  noAudio: 'Questo video non ha audio.',
-  working: 'Preparo il video… {p}%',
-  stop: 'Ferma',
-  more: 'Altri strumenti',
-  links: {
-    'converters/video-to-gif': 'Crea GIF',
-    'video/crop-video': 'Ritaglia',
-    'video/merge-video': 'Unisci video',
-    'video/change-speed': 'Cambia velocità',
-    'video/add-audio': 'Aggiungi audio',
-    'video/comprimi': 'Comprimi a una dimensione'
-  }
-};
-const en: typeof it = {
-  open: 'Open a video',
-  openHint: 'It stays on your device.',
-  bad: 'Cannot open "{name}" as a video.',
-  hint: 'Choose the edits: they all apply when you save.',
-  noPreview: 'The browser cannot preview it, but you can try saving.',
-  closeConfirm: 'Close the video? Unsaved changes will be lost.',
-  taglia: 'Trim',
-  ruota: 'Rotate and mirror',
-  misura: 'Resize',
-  comprimi: 'Compress',
-  muto: 'Remove audio',
-  start: 'Start',
-  end: 'End',
-  length: 'Length: {t}',
-  flip: 'Mirror horizontally',
-  turn: 'Rotation',
-  side: 'Longest side',
-  quality: 'Quality',
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  muteHint: 'The saved video will have no audio.',
-  audioOnly: 'Audio only (MP3)',
-  noAudio: 'This video has no audio.',
-  working: 'Preparing the video… {p}%',
-  stop: 'Stop',
-  more: 'More tools',
-  links: {
-    'converters/video-to-gif': 'Make a GIF',
-    'video/crop-video': 'Crop',
-    'video/merge-video': 'Merge videos',
-    'video/change-speed': 'Change speed',
-    'video/add-audio': 'Add audio',
-    'video/comprimi': 'Compress to a size'
-  }
-};
-
-const IDS = ['taglia', 'ruota', 'misura', 'comprimi', 'muto'] as const;
+const IDS = [
+  'taglia',
+  'ritaglia',
+  'ruota',
+  'misura',
+  'comprimi',
+  'muto'
+] as const;
 type Id = (typeof IDS)[number];
 const ICONS: Record<Id, IconName> = {
-  taglia: 'crop',
+  taglia: 'scissors',
+  ritaglia: 'crop',
   ruota: 'rotate-clockwise',
-  misura: 'arrows-exchange',
+  misura: 'dimensions',
   comprimi: 'file-zip',
-  muto: 'eye-off'
+  muto: 'volume-off'
 };
-const ACCEPT = ['video/*'];
+const ACCEPT = ['video/*', '.mkv', '.mov', '.avi', '.ts', '.m4v'];
+const FORMATS: VideoFormat[] = ['mp4', 'webm', 'gif', 'mp3'];
 const clock = (s: number) =>
-  `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+  `${Math.floor(s / 60)}:${(Math.floor(s * 10) / 10 - Math.floor(s / 60) * 60)
+    .toFixed(1)
+    .padStart(4, '0')}`;
 
-type Turn = 0 | 90 | 180 | 270;
-const fresh = {
+type Edits = VideoEdits & { ratio: string };
+interface Open {
+  file: File;
+  info: MediaInfo;
+}
+const fresh = (duration = 0): Edits => ({
   start: 0,
-  end: 0,
-  turn: 90 as Turn,
+  end: duration,
+  rotate: 0,
   flip: false,
-  side: 1280,
-  quality: 'medium' as 'low' | 'medium' | 'high'
+  crop: FULL,
+  ratio: '',
+  maxSide: 0,
+  quality: 'same',
+  mb: 0,
+  mute: false
+});
+const KEYS: Record<Id, (keyof Edits)[]> = {
+  taglia: ['start', 'end'],
+  ritaglia: ['crop', 'ratio'],
+  ruota: ['rotate', 'flip'],
+  misura: ['maxSide'],
+  comprimi: ['quality', 'mb'],
+  muto: ['mute']
 };
+
+// Il lavoro resta in memoria se si passa a un'altra pagina dell'app e si torna.
+let kept: { v: Open; e: Edits } | null = null;
 
 export default function VideoWorkspace() {
   const wt = useWt();
   const w = wt.pdf;
-  const { i18n } = useTranslation();
-  const v = i18n.language?.startsWith('en') ? en : it;
-  const [file, setFile] = useState<File | null>(null);
+  const x = useVt();
+  const [params, setParams] = useSearchParams();
+  const [v, setV] = useState<Open | null>(kept?.v ?? null);
+  const [e, setE] = useState<Edits>(kept?.e ?? fresh());
   const [url, setUrl] = useState('');
-  const [info, setInfo] = useState<MediaInfo | null>(null);
   const [opening, setOpening] = useState(false);
   const [noPreview, setNoPreview] = useState(false);
-  const [o, setO] = useState(fresh);
-  const [on, setOn] = useState<Id[]>([]);
   const [sel, setSel] = useState<Id | null>(null);
   const [format, setFormat] = useState<VideoFormat>('mp4');
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [failed, setFailed] = useState('');
   const [result, setResult] = useState<File | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [now, setNow] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const player = useRef<HTMLVideoElement>(null);
   const abort = useRef<AbortController | null>(null);
   const busy = progress !== null;
-  const has = !!file && !!info;
+  const info = v?.info;
+  const duration = info?.duration ?? 0;
 
-  const set = (p: Partial<typeof fresh>) => {
+  useEffect(() => {
+    kept = v ? { v, e } : null;
+  }, [v, e]);
+
+  const set = (p: Partial<Edits>) => {
     setResult(null);
-    setO((x) => ({ ...x, ...p }));
+    setFailed('');
+    setE((q) => ({ ...q, ...p }));
+  };
+  const isOn = (id: Id) => {
+    const d = fresh(duration);
+    return id === 'ritaglia'
+      ? !isFull(e.crop)
+      : KEYS[id].some((k) => e[k] !== d[k]);
+  };
+  const reset = (id: Id) => {
+    const d = fresh(duration);
+    set({
+      ...Object.fromEntries(KEYS[id].map((k) => [k, d[k]])),
+      // il ritaglio era sul video girato: da dritto non varrebbe più
+      ...(id === 'ruota' && isOn('ruota') ? { crop: FULL, ratio: '' } : {})
+    });
+    if (sel === id) setSel(null);
   };
 
   const openFile = async (f: File) => {
@@ -152,15 +140,15 @@ export default function VideoWorkspace() {
       const { getMediaInfo } = await import('../../convert/media');
       const m = await getMediaInfo(f);
       if (!m.width) throw new Error('no video track');
-      setFile(f);
-      setInfo(m);
-      setO({ ...fresh, end: m.duration });
-      setOn([]);
-      setSel(null);
+      setV({ file: f, info: m });
+      setE(fresh(m.duration));
       setNoPreview(false);
-    } catch (e) {
-      console.error(e);
-      setError(fmt(v.bad, { name: f.name }));
+      setPlaying(false);
+      setNow(0);
+      if (!m.hasAudio) setFormat((p) => (p === 'mp3' ? 'mp4' : p));
+    } catch (err) {
+      console.error(err);
+      setError(fmt(x.bad, { name: f.name }));
     } finally {
       setOpening(false);
     }
@@ -168,55 +156,62 @@ export default function VideoWorkspace() {
 
   useEffect(() => {
     setCurrentTool('video', 'Video');
-    const [f] = takePendingFiles(ACCEPT);
-    if (f) openFile(f);
+    const m = params.get('m') as Id;
+    const f = params.get('f') as VideoFormat;
+    if (IDS.includes(m)) setSel(m);
+    if (FORMATS.includes(f)) setFormat(f);
+    if (m || f) setParams({}, { replace: true });
+    const [file] = takePendingFiles(ACCEPT);
+    if (file) openFile(file);
     return () => abort.current?.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const file = v?.file;
   useEffect(() => {
     if (!file) return setUrl('');
     const u = URL.createObjectURL(file);
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [file]);
+  const optRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (sel && file && sel !== 'ritaglia')
+      optRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [sel, file]);
 
   const drop = useDropFiles(([f]) => f && openFile(f));
-  const active = (id: Id) => on.includes(id) || sel === id;
 
   const seek = (t: number) => {
+    setNow(t);
     if (player.current) player.current.currentTime = t;
   };
-  const apply = (id: Id) => {
-    setResult(null);
-    setOn((p) => (p.includes(id) ? p : [...p, id]));
-    setSel(null);
-  };
-  const remove = (id: Id) => {
-    setResult(null);
-    setOn((p) => p.filter((x) => x !== id));
-    if (sel === id) setSel(null);
+  const toggle = () => {
+    const p = player.current;
+    if (!p) return;
+    if (!p.paused) return p.pause();
+    if (p.currentTime < e.start || p.currentTime >= e.end - 0.05)
+      p.currentTime = e.start;
+    p.play().catch(() => undefined);
   };
 
   const save = async () => {
-    if (!file || !info || busy) return;
+    if (!v || busy) return;
     const ctrl = new AbortController();
     abort.current = ctrl;
+    player.current?.pause();
     setProgress(0);
     setFailed('');
     setResult(null);
-    // uno strumento aperto e non ancora applicato vale comunque
-    if (sel) apply(sel);
-    const e: VideoEdits = {
-      trim: active('taglia') ? { start: o.start, end: o.end } : undefined,
-      rotate: active('ruota') ? o.turn : 0,
-      flip: active('ruota') && o.flip,
-      maxSide: active('misura') ? o.side : undefined,
-      quality: active('comprimi') ? o.quality : undefined,
-      mute: active('muto')
-    };
+    const engine = await import('./engine').catch(() => null);
     try {
-      const { exportVideo } = await import('./engine');
-      const out = await exportVideo(file, e, format, setProgress, ctrl.signal);
+      if (!engine) throw new Error('offline');
+      const out = await engine.exportVideo(
+        v.file,
+        e,
+        format,
+        setProgress,
+        ctrl.signal
+      );
       if (ctrl.signal.aborted) return;
       downloadFile(out, out.name);
       addToHistory(out);
@@ -224,7 +219,13 @@ export default function VideoWorkspace() {
     } catch (err) {
       if (ctrl.signal.aborted) return;
       console.error(err);
-      setFailed(fmt(w.error, { msg: (err as Error)?.message ?? String(err) }));
+      setFailed(
+        engine && err instanceof engine.GifTooLongError
+          ? fmt(x.gifLong, { n: engine.GIF_MAX_SECONDS })
+          : engine && err instanceof engine.TooBigError
+            ? fmt(x.tooBig, { n: e.mb })
+            : fmt(w.error, { msg: (err as Error)?.message ?? String(err) })
+      );
     } finally {
       abort.current = null;
       setProgress(null);
@@ -232,14 +233,21 @@ export default function VideoWorkspace() {
   };
 
   const close = () => {
-    if (on.length && !result && !window.confirm(v.closeConfirm)) return;
-    setFile(null);
-    setInfo(null);
-    setOn([]);
+    if (IDS.some(isOn) && !result && !window.confirm(x.closeConfirm)) return;
+    setV(null);
+    setE(fresh());
     setSel(null);
     setResult(null);
     setFailed('');
   };
+
+  const turned = e.rotate % 180 !== 0;
+  const [W, H] = info
+    ? turned
+      ? [info.height, info.width]
+      : [info.width, info.height]
+    : [1, 1];
+  const cropping = sel === 'ritaglia';
 
   const panel = (id: Id) => {
     switch (id) {
@@ -247,96 +255,147 @@ export default function VideoWorkspace() {
         return (
           <>
             <Range
-              label={`${v.start} ${clock(o.start)}`}
-              value={o.start}
+              label={`${x.start} ${clock(e.start)}`}
+              value={Number(e.start.toFixed(1))}
               min={0}
-              max={info!.duration}
+              max={duration}
               step={0.1}
               unit=" s"
-              onChange={(x) => {
-                const start = Math.min(x, Math.max(0, o.end - 0.1));
+              onChange={(t) => {
+                const start = Math.min(t, Math.max(0, e.end - 0.2));
                 set({ start });
                 seek(start);
               }}
             />
             <Range
-              label={`${v.end} ${clock(o.end)}`}
-              value={o.end}
+              label={`${x.end} ${clock(e.end)}`}
+              value={Number(e.end.toFixed(1))}
               min={0}
-              max={info!.duration}
+              max={duration}
               step={0.1}
               unit=" s"
-              onChange={(x) => {
-                const end = Math.min(
-                  info!.duration,
-                  Math.max(x, o.start + 0.1)
+              onChange={(t) => {
+                const end = Math.max(
+                  t >= duration - 0.1 ? duration : t,
+                  Math.min(duration, e.start + 0.2)
                 );
                 set({ end });
                 seek(end);
               }}
             />
-            <p>{fmt(v.length, { t: clock(o.end - o.start) })}</p>
+            <p>{fmt(x.length, { t: clock(e.end - e.start) })}</p>
+          </>
+        );
+      case 'ritaglia':
+        return (
+          <>
+            <p>{x.boxHint}</p>
+            <Seg
+              label={x.ratio}
+              value={e.ratio}
+              options={[
+                ['', x.free],
+                ['9:16', '9:16'],
+                ['16:9', '16:9'],
+                ['1:1', '1:1'],
+                ['4:5', '4:5']
+              ]}
+              onChange={(ratio) =>
+                set({
+                  ratio,
+                  crop: fitRatio(ratio ? FULL : e.crop, ratioOf(ratio), W, H)
+                })
+              }
+            />
           </>
         );
       case 'ruota':
         return (
           <>
-            <Seg
-              label={v.turn}
-              value={o.turn}
-              options={[
-                [0, '0°'],
-                [90, '90°'],
-                [180, '180°'],
-                [270, '270°']
-              ]}
-              onChange={(turn) => set({ turn })}
-            />
+            <div className="row">
+              <button
+                type="button"
+                className="pl"
+                onClick={() =>
+                  set({
+                    // con lo specchio attivo il verso si inverte
+                    rotate: ((e.rotate + (e.flip ? 270 : 90)) %
+                      360) as Edits['rotate'],
+                    crop: turnCrop(e.crop),
+                    ratio: turnRatio(e.ratio)
+                  })
+                }
+              >
+                {x.turn}
+              </button>
+            </div>
             <Check
-              label={v.flip}
-              value={o.flip}
-              onChange={(flip) => set({ flip })}
+              label={x.flip}
+              value={e.flip}
+              onChange={(flip) => set({ flip, crop: flipCrop(e.crop) })}
             />
           </>
         );
       case 'misura':
         return (
           <Seg
-            label={v.side}
-            value={o.side}
+            label={x.side}
+            value={e.maxSide}
             options={[
-              [1920, '1920'],
-              [1280, '1280'],
-              [854, '854'],
-              [640, '640']
+              [0, x.same],
+              [1920, '1920 px'],
+              [1280, '1280 px'],
+              [854, '854 px'],
+              [640, '640 px'],
+              [320, '320 px']
             ]}
-            onChange={(side) => set({ side })}
+            onChange={(maxSide) => set({ maxSide })}
           />
         );
       case 'comprimi':
         return (
-          <Seg
-            label={v.quality}
-            value={o.quality}
-            options={[
-              ['low', v.low],
-              ['medium', v.medium],
-              ['high', v.high]
-            ]}
-            onChange={(quality) => set({ quality })}
-          />
+          <>
+            <Seg
+              label={x.mb}
+              value={e.mb}
+              options={[
+                [0, x.noMb],
+                [10, '10 MB'],
+                [15, 'WhatsApp (16 MB)'],
+                [24, 'Email (25 MB)'],
+                [50, '50 MB'],
+                [95, '100 MB']
+              ]}
+              onChange={(mb) => set({ mb })}
+            />
+            {!e.mb && (
+              <Seg
+                label={x.quality}
+                value={e.quality}
+                options={[
+                  ['same', x.same],
+                  ['high', x.high],
+                  ['medium', x.medium],
+                  ['low', x.low]
+                ]}
+                onChange={(quality) => set({ quality })}
+              />
+            )}
+            {!!e.mb && <p>{x.mbHint}</p>}
+          </>
         );
       default:
-        return <p>{v.muteHint}</p>;
+        return info!.hasAudio ? (
+          <Check
+            label={x.muteCheck}
+            value={e.mute}
+            onChange={(mute) => set({ mute })}
+          />
+        ) : (
+          <p>{x.noAudio}</p>
+        );
     }
   };
-
-  const turn = active('ruota') ? o.turn : 0;
-  // girato di lato il video deve stare nello stesso riquadro
-  const shrink =
-    info && turn % 180
-      ? Math.min(info.width, info.height) / Math.max(info.width, info.height)
-      : 1;
 
   return (
     <Frame kind="video" className="bench">
@@ -345,20 +404,20 @@ export default function VideoWorkspace() {
         ref={input}
         hidden
         type="file"
-        accept="video/*"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
+        accept={ACCEPT.join(',')}
+        onChange={(ev) => {
+          const f = ev.target.files?.[0];
+          ev.target.value = '';
           if (f) openFile(f);
         }}
       />
       <section className="stage" {...drop.props}>
-        {has && (
+        {v && info && (
           <div className="fname">
-            <h1>{file.name}</h1>
+            <h1>{v.file.name}</h1>
             <span>
               {clock(info.duration)}, {info.width}×{info.height},{' '}
-              {formatBytes(file.size)}
+              {formatBytes(v.file.size)}
             </span>
             <button
               type="button"
@@ -380,61 +439,103 @@ export default function VideoWorkspace() {
         <div className="view">
           {opening ? (
             <p role="status">{w.opening}</p>
-          ) : !has ? (
+          ) : !v || !info ? (
             <button
               type="button"
               className={`openbox ${drop.over ? 'over' : ''}`}
               onClick={() => input.current!.click()}
             >
               <Ic n="upload" />
-              <h2>{v.open}</h2>
-              <span>{v.openHint}</span>
+              <h2>{x.open}</h2>
+              <span>{x.openHint}</span>
             </button>
           ) : noPreview ? (
-            <p>{v.noPreview}</p>
+            <p>{x.noPreview}</p>
           ) : (
             url && (
-              <video
-                ref={player}
-                src={url}
-                controls
-                playsInline
-                muted={active('muto')}
-                onError={() => setNoPreview(true)}
-                onTimeUpdate={(e) => {
-                  const p = e.currentTarget;
-                  if (active('taglia') && !p.paused && p.currentTime >= o.end)
-                    p.pause();
-                }}
-                style={{
-                  maxWidth: '100%',
-                  maxHeight: '60dvh',
-                  borderRadius: 12,
-                  transform: `scale(${shrink}) ${
-                    active('ruota') && o.flip ? 'scaleX(-1)' : ''
-                  } rotate(${turn}deg)`
-                }}
-              />
+              <>
+                <div
+                  className="frame"
+                  style={{
+                    width: `min(100%, calc(54dvh * ${W / H}))`,
+                    aspectRatio: `${W} / ${H}`
+                  }}
+                >
+                  <video
+                    ref={player}
+                    src={url}
+                    playsInline
+                    preload="auto"
+                    muted={e.mute}
+                    onClick={toggle}
+                    onError={() => setNoPreview(true)}
+                    onPlay={() => setPlaying(true)}
+                    onPause={() => setPlaying(false)}
+                    onTimeUpdate={(ev) => {
+                      const p = ev.currentTarget;
+                      setNow(p.currentTime);
+                      if (!p.paused && p.currentTime >= e.end) p.pause();
+                    }}
+                    style={{
+                      width: `${(info.width / W) * 100}%`,
+                      height: `${(info.height / H) * 100}%`,
+                      transform: `translate(-50%, -50%) scaleX(${
+                        e.flip ? -1 : 1
+                      }) rotate(${e.rotate}deg)`
+                    }}
+                  />
+                  {(cropping || !isFull(e.crop)) && (
+                    <CropBox
+                      rect={e.crop}
+                      ratio={ratioOf(e.ratio)}
+                      W={W}
+                      H={H}
+                      label={x.box}
+                      onChange={cropping ? (crop) => set({ crop }) : undefined}
+                    />
+                  )}
+                </div>
+                <div className="play">
+                  <button
+                    type="button"
+                    className="sbtn"
+                    aria-label={playing ? x.pause : x.play}
+                    onClick={toggle}
+                  >
+                    <Ic n={playing ? 'player-pause' : 'player-play'} />
+                  </button>
+                  <input
+                    type="range"
+                    aria-label={x.position}
+                    min={0}
+                    max={duration}
+                    step={0.05}
+                    value={now}
+                    onChange={(ev) => seek(Number(ev.target.value))}
+                  />
+                  <span>{clock(now)}</span>
+                </div>
+              </>
             )
           )}
         </div>
-        {has && (
+        {v && (
           <div className="doneb">
-            {on.length ? (
-              on.map((id) => (
+            {IDS.some(isOn) ? (
+              IDS.filter(isOn).map((id) => (
                 <button
                   type="button"
                   key={id}
                   disabled={busy}
-                  aria-label={fmt(w.remove, { name: v[id] })}
-                  onClick={() => remove(id)}
+                  aria-label={fmt(w.remove, { name: x.tools[id] })}
+                  onClick={() => reset(id)}
                 >
-                  {v[id]}
+                  {x.tools[id]}
                   <Ic n="x" />
                 </button>
               ))
             ) : (
-              <p>{v.hint}</p>
+              <p>{x.hint}</p>
             )}
           </div>
         )}
@@ -448,34 +549,33 @@ export default function VideoWorkspace() {
               <React.Fragment key={id}>
                 <button
                   type="button"
-                  className={`k ${on.includes(id) ? 'ok' : ''}`}
-                  aria-expanded={has && sel === id}
-                  disabled={!has || busy}
+                  className={`k ${v && isOn(id) ? 'ok' : ''}`}
+                  aria-expanded={!!v && sel === id}
+                  disabled={!v || busy}
                   onClick={() => setSel(sel === id ? null : id)}
                 >
                   <Ic n={ICONS[id]} />
-                  {v[id]}
+                  {x.tools[id]}
                 </button>
-                {has && sel === id && (
-                  <div className="opt">
-                    <h3>{v[id]}</h3>
+                {v && sel === id && (
+                  <div className="opt" ref={optRef}>
+                    <h3>{x.tools[id]}</h3>
                     {panel(id)}
                     <div className="row">
                       <button
                         type="button"
                         className="go"
-                        disabled={busy}
-                        onClick={() => apply(id)}
+                        onClick={() => setSel(null)}
                       >
-                        {on.includes(id) ? w.done : w.apply}
+                        {w.done}
                       </button>
                       <button
                         type="button"
                         className="pl"
                         disabled={busy}
-                        onClick={() => remove(id)}
+                        onClick={() => reset(id)}
                       >
-                        {on.includes(id) ? w.off : w.dismiss}
+                        {w.off}
                       </button>
                     </div>
                   </div>
@@ -483,47 +583,39 @@ export default function VideoWorkspace() {
               </React.Fragment>
             ))}
           </div>
-          <h2 style={{ marginTop: 24 }}>{v.more}</h2>
-          <div className="list">
-            {Object.entries(v.links).map(([path, name]) => (
-              <Link
-                key={path}
-                to={`/${path}`}
-                onClick={() => file && setPendingFiles([file])}
-              >
-                {name}
-              </Link>
-            ))}
-          </div>
+          <More
+            kind="video"
+            links={x.links}
+            getFiles={() => (v ? [v.file] : [])}
+          />
         </div>
         <div className="save">
           <h2>{w.saveAs}</h2>
           <div className="seg fmts" role="group" aria-label={w.saveAs}>
-            {(
-              [
-                ['mp4', 'MP4'],
-                ['webm', 'WebM'],
-                ['mp3', v.audioOnly]
-              ] as [VideoFormat, string][]
-            ).map(([f, name]) => (
+            {FORMATS.map((f) => (
               <button
                 type="button"
                 key={f}
                 aria-pressed={f === format}
-                disabled={busy}
+                disabled={busy || (f === 'mp3' && info && !info.hasAudio)}
                 onClick={() => {
                   setResult(null);
+                  setFailed('');
                   setFormat(f);
                 }}
               >
-                {name}
+                {f === 'mp3'
+                  ? x.audioOnly
+                  : f === 'webm'
+                    ? 'WebM'
+                    : f.toUpperCase()}
               </button>
             ))}
           </div>
           <button
             type="button"
             className="go"
-            disabled={!has || busy || (format === 'mp3' && !info.hasAudio)}
+            disabled={!v || busy}
             onClick={save}
           >
             <Ic n="download" />
@@ -531,20 +623,17 @@ export default function VideoWorkspace() {
               f: format === 'webm' ? 'WebM' : format.toUpperCase()
             })}
           </button>
-          {has && format === 'mp3' && !info.hasAudio && (
-            <p className="msg">{v.noAudio}</p>
-          )}
           {busy && (
             <div className="row">
               <p className="msg" role="status">
-                {fmt(v.working, { p: Math.round(progress * 100) })}
+                {fmt(x.working, { p: Math.round(progress * 100) })}
               </p>
               <button
                 type="button"
                 className="pl"
                 onClick={() => abort.current?.abort()}
               >
-                {v.stop}
+                {x.stop}
               </button>
             </div>
           )}
@@ -553,36 +642,7 @@ export default function VideoWorkspace() {
               {failed}
             </p>
           )}
-          {result && (
-            <div role="status">
-              <p className="msg">
-                {fmt(w.saved, {
-                  name: result.name,
-                  size: formatBytes(result.size)
-                })}
-              </p>
-              <div className="row">
-                <button
-                  type="button"
-                  className="pl"
-                  onClick={() =>
-                    canShareFiles([result])
-                      ? shareFiles([result])
-                      : downloadFile(result, result.name)
-                  }
-                >
-                  {w.share}
-                </button>
-                <button
-                  type="button"
-                  className="pl"
-                  onClick={() => downloadFile(result, result.name)}
-                >
-                  {w.again}
-                </button>
-              </div>
-            </div>
-          )}
+          {result && <Result file={result} />}
         </div>
       </section>
     </Frame>

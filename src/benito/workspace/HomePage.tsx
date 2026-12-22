@@ -12,12 +12,16 @@ import { setPendingFiles } from '../sharedFiles';
 import { Art } from './art';
 import { Frame } from './Frame';
 import { Ic } from './icons';
-import { kindLink, KINDS, kindsOfTool, MAIN_KINDS, toolLink } from './kinds';
+import {
+  kindLink,
+  KINDS,
+  kindsOfTool,
+  MAIN_KINDS,
+  toolLink,
+  workspaceFor
+} from './kinds';
 import { useWt } from './strings';
 import { useDropFiles } from './useDropFiles';
-
-export const isPdf = (f: File) =>
-  f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 
 export default function HomePage() {
   const wt = useWt();
@@ -29,7 +33,7 @@ export default function HomePage() {
   const open = (files: File[]) => {
     if (!files.length) return;
     setPendingFiles(files);
-    navigate(files.every(isPdf) ? '/pdf' : '/condividi');
+    navigate(workspaceFor(files) ?? '/condividi');
   };
   const drop = useDropFiles(open);
 

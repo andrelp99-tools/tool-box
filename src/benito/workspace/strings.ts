@@ -18,6 +18,8 @@ const it = {
     testo: ['Testo e dati', 'Testo, liste, JSON, CSV, XML, numeri, date'],
     qr: ['Codici QR', 'Crea con stile, leggi con la fotocamera']
   } as Record<string, [string, string]>,
+  more: 'Altri strumenti',
+  allTools: 'Tutti',
   nav: {
     home: 'BenitoTools, vai alla home',
     kinds: 'Tipi di file',
@@ -167,6 +169,8 @@ const en: Dict = {
     testo: ['Text and data', 'Text, lists, JSON, CSV, XML, numbers, dates'],
     qr: ['QR codes', 'Create with style, read with the camera']
   },
+  more: 'More tools',
+  allTools: 'All',
   nav: {
     home: 'BenitoTools, go to home',
     kinds: 'File types',

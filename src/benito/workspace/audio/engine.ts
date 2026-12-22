@@ -1,12 +1,14 @@
 // BenitoTools: motore della schermata audio. Tutto in memoria, un solo passaggio di resa.
 import { convertMedia } from '../../convert/media';
+import { stretch } from './stretch';
 
-export const FORMATS = ['mp3', 'wav', 'm4a', 'ogg'] as const;
+export const FORMATS = ['mp3', 'wav', 'm4a', 'ogg', 'flac'] as const;
 export type Format = (typeof FORMATS)[number];
 
 export interface Clip {
   id: number;
   name: string;
+  file: File;
   buf: AudioBuffer;
 }
 /** Tempi in secondi sull'audio unito, prima di velocità e ripetizioni. */
@@ -18,6 +20,8 @@ export interface Edits {
   fadeIn: number;
   fadeOut: number;
   speed: number;
+  /** cambiando velocità la voce resta con lo stesso tono */
+  keepPitch: boolean;
   loops: number;
 }
 export const NO_EDITS: Edits = {
@@ -28,6 +32,7 @@ export const NO_EDITS: Edits = {
   fadeIn: 0,
   fadeOut: 0,
   speed: 1,
+  keepPitch: true,
   loops: 1
 };
 
@@ -37,7 +42,7 @@ let nextId = 1;
 export async function openClip(file: File): Promise<Clip> {
   const ctx = new OfflineAudioContext(2, 1, RATE);
   const buf = await ctx.decodeAudioData(await file.arrayBuffer());
-  return { id: nextId++, name: file.name, buf };
+  return { id: nextId++, name: file.name, file, buf };
 }
 
 export const totalOf = (clips: Clip[]) =>
@@ -77,35 +82,43 @@ export function peaksOf(clips: Clip[], n: number): number[] {
 
 export async function render(clips: Clip[], e: Edits): Promise<AudioBuffer> {
   const [from, to] = cutOf(totalOf(clips), e);
-  const once = (to - from) / e.speed;
-  const length = once * e.loops;
+  const keep = e.keepPitch && e.speed !== 1;
+  const rate = keep ? 1 : e.speed;
   const channels = Math.min(
     2,
     Math.max(...clips.map((c) => c.buf.numberOfChannels))
   );
   const ctx = new OfflineAudioContext(
     channels,
-    Math.max(1, Math.ceil(length * RATE)),
+    Math.max(1, Math.ceil(((to - from) / rate) * RATE)),
     RATE
   );
-  const gain = ctx.createGain();
-  gain.connect(ctx.destination);
-  for (let k = 0; k < e.loops; k++) {
-    let at = 0;
-    for (const { buf } of clips) {
-      const a = Math.max(from, at);
-      const b = Math.min(to, at + buf.duration);
-      if (b > a) {
-        const src = ctx.createBufferSource();
-        src.buffer = buf;
-        src.playbackRate.value = e.speed;
-        src.connect(gain);
-        src.start(k * once + (a - from) / e.speed, a - at, b - a);
-      }
-      at += buf.duration;
+  let at = 0;
+  for (const { buf } of clips) {
+    const a = Math.max(from, at);
+    const b = Math.min(to, at + buf.duration);
+    if (b > a) {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = rate;
+      src.connect(ctx.destination);
+      src.start((a - from) / rate, a - at, b - a);
     }
+    at += buf.duration;
   }
-  const out = await ctx.startRendering();
+  const mix = await ctx.startRendering();
+  let once = Array.from({ length: channels }, (_, c) => mix.getChannelData(c));
+  if (keep) once = stretch(once, e.speed);
+  const out = new AudioBuffer({
+    numberOfChannels: channels,
+    length: once[0].length * e.loops,
+    sampleRate: RATE
+  });
+  once.forEach((d, c) => {
+    for (let n = 0; n < e.loops; n++)
+      out.copyToChannel(d, c, n * once[0].length);
+  });
+  const length = out.duration;
 
   const data = Array.from({ length: channels }, (_, c) =>
     out.getChannelData(c)
