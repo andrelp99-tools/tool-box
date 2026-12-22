@@ -13,7 +13,10 @@ export function extractPalette(data: Uint8ClampedArray, max = 8): string[] {
     bins.set(key, bin);
   }
   const out: number[][] = [];
+  // sotto l'1% sono quasi sempre sfumature lungo i bordi
+  const min = data.length / 4 / 100;
   for (const [r, g, b, n] of [...bins.values()].sort((x, y) => y[3] - x[3])) {
+    if (out.length && n < min) break;
     const c = [r / n, g / n, b / n];
     if (out.every((o) => Math.hypot(...o.map((v, i) => v - c[i])) > 48))
       out.push(c);

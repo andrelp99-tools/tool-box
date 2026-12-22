@@ -2,7 +2,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { ToolComponentProps } from '@tools/defineTool';
 import { takePendingFiles } from '../../sharedFiles';
 import { extractPalette } from './colors';
 
@@ -19,7 +18,7 @@ const TEXT = {
   }
 };
 
-export default function Palette(_props: ToolComponentProps) {
+export default function Palette() {
   const { i18n } = useTranslation();
   const t = i18n.language?.startsWith('en') ? TEXT.en : TEXT.it;
   const input = useRef<HTMLInputElement>(null);

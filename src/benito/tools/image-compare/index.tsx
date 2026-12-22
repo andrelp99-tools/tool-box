@@ -2,7 +2,6 @@
 import React, { useEffect, useState } from 'react';
 import { Box, Button, Slider, Stack } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { ToolComponentProps } from '@tools/defineTool';
 import { takePendingFiles } from '../../sharedFiles';
 
 const TEXT = {
@@ -14,7 +13,7 @@ const TEXT = {
   en: { first: 'First image', second: 'Second image', slide: 'Compare' }
 };
 
-export default function ImageCompare(_props: ToolComponentProps) {
+export default function ImageCompare() {
   const { i18n } = useTranslation();
   const t = i18n.language?.startsWith('en') ? TEXT.en : TEXT.it;
   const [a, setA] = useState('');
@@ -71,7 +70,8 @@ export default function ImageCompare(_props: ToolComponentProps) {
                   inset: 0,
                   width: '100%',
                   height: '100%',
-                  objectFit: 'fill'
+                  objectFit: 'contain',
+                  bgcolor: 'background.paper'
                 }}
               />
               <Box

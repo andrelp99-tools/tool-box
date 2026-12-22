@@ -2,7 +2,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Stack, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { ToolComponentProps } from '@tools/defineTool';
 import { takePendingFiles } from '../../sharedFiles';
 
 const ALGOS = ['SHA-256', 'SHA-1', 'SHA-512'] as const;
@@ -27,7 +26,7 @@ const TEXT = {
   }
 };
 
-export default function FileHash(_props: ToolComponentProps) {
+export default function FileHash() {
   const { i18n } = useTranslation();
   const t = i18n.language?.startsWith('en') ? TEXT.en : TEXT.it;
   const input = useRef<HTMLInputElement>(null);
