@@ -122,6 +122,16 @@ export default function SharePage() {
     if (id) {
       getSharedEntry(id)
         .then(async (entry) => {
+          // solo PDF: si va dritti alla schermata con tutte le modifiche
+          if (
+            entry?.files.length &&
+            entry.files.every((f) => kindsOf(f)[0] === 'pdf')
+          ) {
+            await deleteSharedEntry(id);
+            setPendingFiles(entry.files);
+            navigate('/pdf', { replace: true });
+            return;
+          }
           setFiles(entry?.files ?? []);
           setText(entry?.text ?? '');
           if (entry) await deleteSharedEntry(id);

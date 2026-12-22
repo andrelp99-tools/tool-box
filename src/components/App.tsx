@@ -1,6 +1,6 @@
 import { BrowserRouter, useRoutes } from 'react-router-dom';
 import routesConfig from '../config/routesConfig';
-import Navbar from './Navbar';
+import { TopBar } from '../benito/workspace/Frame'; // BenitoTools: al posto di ./Navbar
 import { Suspense, useState, useEffect } from 'react';
 import Loading from './Loading';
 import { CssBaseline, Theme, ThemeProvider } from '@mui/material';
@@ -67,14 +67,10 @@ function App() {
         >
           <CustomSnackBarProvider>
             <UserTypeFilterProvider>
-              <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-                <Navbar
-                  mode={mode}
-                  onChangeMode={() => {
-                    setMode((prev) => nextMode(prev));
-                    localStorage.setItem('theme', nextMode(mode));
-                  }}
-                />
+              <BrowserRouter
+                basename={import.meta.env.BASE_URL.replace(/\/$/, '')}
+              >
+                <TopBar />
                 <Suspense fallback={<Loading />}>
                   <AppRoutes />
                 </Suspense>
@@ -99,10 +95,6 @@ function getTheme(mode: Mode): Theme {
         ? darkTheme
         : lightTheme;
   }
-}
-
-function nextMode(mode: Mode): Mode {
-  return mode === 'light' ? 'dark' : mode === 'dark' ? 'system' : 'light';
 }
 
 export default App;
