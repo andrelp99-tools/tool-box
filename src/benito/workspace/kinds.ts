@@ -14,7 +14,8 @@ export type Kind = (typeof KINDS)[number];
 /** I tipi principali, nella barra in alto. */
 export const MAIN_KINDS: Kind[] = ['pdf', 'foto', 'video', 'audio'];
 
-export const kindLink = (k: Kind) => (k === 'pdf' ? '/pdf' : `/tipo/${k}`);
+export const kindLink = (k: Kind) =>
+  MAIN_KINDS.includes(k) ? `/${k}` : `/tipo/${k}`;
 
 const BY_PATH: Record<string, Kind[]> = {
   'pdf/office-in-pdf': ['documenti'],
