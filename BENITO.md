@@ -43,12 +43,18 @@ Il codice aggiunto è in `src/benito/`; nei file originali solo poche righe marc
 
 ## Una schermata per tipo di file (in corso, ramo `claude/project-thread-87c590`)
 Codice in `src/benito/workspace/`. Obiettivo: apri un file e trovi tutte le modifiche per quel tipo, senza sottomenu.
-- **Home** (`/`): apri o trascina un file, cerca, tessere per tipo. Più PDF insieme vanno a `/pdf`, gli altri file a `/condividi`.
+- **Home** (`/`): apri o trascina un file, cerca, tessere per tipo. Si apre subito la schermata del tipo (`workspaceFor` in `kinds.ts`), anche per i file
+  condivisi da altre app. PDF e foto insieme vanno a `/pdf`; più video insieme, GIF, SVG e altri tipi a `/condividi`.
 - **PDF** (`/pdf`): pagine (sposta, ruota, duplica, elimina, unisci, estrai) e 15 modifiche nella stessa schermata, un solo salvataggio.
   Le modifiche si applicano al file originale solo quando si salva, in ordine fisso (`buildPdf` in `pdf/engine.ts`): pagine, oscura, firma,
   rotazione, margini, filigrana, numeri, appiattisci, bianco e nero, OCR, comprimi, dati nascosti, ripara, password.
   Anteprima e PDF finale usano le stesse funzioni di disegno (`pdf/geometry.ts`, con test).
-- **Altri tipi** (`/tipo/:kind`): per ora l'elenco degli strumenti di quel tipo. I vecchi indirizzi degli strumenti funzionano ancora;
+- **Foto** (`/foto`): ruota, ritaglia (anche cerchio), misura, colori, scritta, togli sfondo, KB massimi; più foto insieme escono in zip.
+  Togli sfondo scarica il motore da staticimgly.com la prima volta, quindi lì serve internet.
+- **Video** (`/video`): taglia, ritaglia, ruota, misura, comprimi (anche MB massimi), togli audio; MP4, WebM, GIF (massimo 30 s), MP3. WebCodecs.
+- **Audio** (`/audio`): unisci, taglia, volume, dissolvenza, velocità (anche a tono fermo), ripeti; MP3, WAV, M4A, OGG, FLAC.
+- Ancora strumenti separati, con collegamento dalla schermata: video unisci/velocità/aggiungi audio/ripeti; foto OCR/volti/social/editor.
+- **Elenco completo** (`/tipo/:kind`): tutti gli strumenti di quel tipo. I vecchi indirizzi degli strumenti funzionano ancora;
   le vecchie pagine `/categories/...` portano al tipo giusto.
 - Comprimi PDF nella nuova schermata usa il Ghostscript dell'app (`engines/gs-0.1.1`), non quello scaricato da un sito esterno: funziona offline.
 - Sicurezza: una pagina eliminata o oscurata viene svuotata prima della copia, perché un link interno poteva riportarla nel file finale.
@@ -59,8 +65,7 @@ Codice in `src/benito/workspace/`. Obiettivo: apri un file e trovi tutte le modi
 - L'OCR scarica ancora motore e lingue da jsDelivr al primo uso, come lo strumento OCR precedente.
 
 ## In sospeso
-- Schermate foto (`/foto`), video (`/video`) e audio (`/audio`): prima versione, da provare a fondo con file veri.
-- Strumenti nuovi da provare: verifica file, palette, confronto immagini.
-- I file aperti dalla home passano ancora da `/condividi` se non sono PDF.
+- Schermate nuove da provare sul telefono, con foto HEIC e video veri della fotocamera (finora provate solo in Chromium su PC).
+- Togli sfondo provato con il modello della versione 1.4.5 servito in locale: manca la prova con il download vero (1.7.0).
 - Togliere i file della vecchia home, se Andrea è d'accordo.
 - Icona definitiva (la fornisce Andrea).
