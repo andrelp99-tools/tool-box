@@ -34,7 +34,7 @@ interface Placement {
 let pid = 1;
 
 /** Ritaglia i bordi trasparenti di un canvas. */
-function trim(c: HTMLCanvasElement): HTMLCanvasElement {
+export function trim(c: HTMLCanvasElement): HTMLCanvasElement {
   const ctx = c.getContext('2d')!;
   const { data, width, height } = ctx.getImageData(0, 0, c.width, c.height);
   let x0 = width,
@@ -53,11 +53,29 @@ function trim(c: HTMLCanvasElement): HTMLCanvasElement {
   const out = document.createElement('canvas');
   out.width = x1 - x0 + 8;
   out.height = y1 - y0 + 8;
-  out.getContext('2d')!.drawImage(c, x0 - 4, y0 - 4, out.width, out.height, 0, 0, out.width, out.height);
+  out
+    .getContext('2d')!
+    .drawImage(
+      c,
+      x0 - 4,
+      y0 - 4,
+      out.width,
+      out.height,
+      0,
+      0,
+      out.width,
+      out.height
+    );
   return out;
 }
 
-function SignaturePad({ color, onChange }: { color: string; onChange: (url: string | null) => void }) {
+export function SignaturePad({
+  color,
+  onChange
+}: {
+  color: string;
+  onChange: (url: string | null) => void;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const last = useRef<{ x: number; y: number } | null>(null);
@@ -65,7 +83,10 @@ function SignaturePad({ color, onChange }: { color: string; onChange: (url: stri
 
   const pos = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * e.currentTarget.width, y: ((e.clientY - r.top) / r.height) * e.currentTarget.height };
+    return {
+      x: ((e.clientX - r.left) / r.width) * e.currentTarget.width,
+      y: ((e.clientY - r.top) / r.height) * e.currentTarget.height
+    };
   };
   const emit = () => {
     const c = ref.current!;
@@ -77,7 +98,14 @@ function SignaturePad({ color, onChange }: { color: string; onChange: (url: stri
         ref={ref}
         width={900}
         height={300}
-        style={{ width: '100%', height: 150, background: '#fff', border: '1px dashed #999', borderRadius: 8, touchAction: 'none' }}
+        style={{
+          width: '100%',
+          height: 150,
+          background: '#fff',
+          border: '1px dashed #999',
+          borderRadius: 8,
+          touchAction: 'none'
+        }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           drawing.current = true;
@@ -116,7 +144,7 @@ function SignaturePad({ color, onChange }: { color: string; onChange: (url: stri
   );
 }
 
-async function typedSignature(name: string, color: string) {
+export async function typedSignature(name: string, color: string) {
   const face = new FontFace('BenitoSign', `url(${fontUrl})`);
   await face.load();
   (document.fonts as any).add(face);
@@ -157,7 +185,10 @@ export default function SignPdf(_p: ToolComponentProps) {
 
   useEffect(() => {
     setPageImg(null);
-    if (pdf) renderPage(pdf, pageIdx + 1, 1.5).then((c) => setPageImg(c.toDataURL('image/jpeg', 0.85)));
+    if (pdf)
+      renderPage(pdf, pageIdx + 1, 1.5).then((c) =>
+        setPageImg(c.toDataURL('image/jpeg', 0.85))
+      );
   }, [pdf, pageIdx]);
 
   useEffect(() => {
@@ -175,14 +206,23 @@ export default function SignPdf(_p: ToolComponentProps) {
 
   const frac = (e: React.PointerEvent) => {
     const r = boxRef.current!.getBoundingClientRect();
-    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+    return {
+      x: (e.clientX - r.left) / r.width,
+      y: (e.clientY - r.top) / r.height
+    };
   };
 
   const onPageDown = (e: React.PointerEvent) => {
     if (!sig || (e.target as HTMLElement).dataset.sig) return;
     const f = frac(e);
     const w = 0.3;
-    const p = { id: pid++, page: pageIdx, x: Math.max(0, f.x - w / 2), y: Math.max(0, f.y - w / sigRatio / 2), w };
+    const p = {
+      id: pid++,
+      page: pageIdx,
+      x: Math.max(0, f.x - w / 2),
+      y: Math.max(0, f.y - w / sigRatio / 2),
+      w
+    };
     setPlaces([...places, p]);
     setSelected(p.id);
   };
@@ -198,13 +238,25 @@ export default function SignPdf(_p: ToolComponentProps) {
     const d = drag.current;
     if (!d) return;
     const f = frac(e);
-    setPlaces((ps) => ps.map((p) => (p.id === d.id ? { ...p, x: Math.min(1 - p.w, Math.max(0, f.x - d.dx)), y: Math.max(0, f.y - d.dy) } : p)));
+    setPlaces((ps) =>
+      ps.map((p) =>
+        p.id === d.id
+          ? {
+              ...p,
+              x: Math.min(1 - p.w, Math.max(0, f.x - d.dx)),
+              y: Math.max(0, f.y - d.dy)
+            }
+          : p
+      )
+    );
   };
 
   const sel = places.find((p) => p.id === selected);
 
   const run = async () => {
-    const doc = await PDFDocument.load(await file!.arrayBuffer(), { ignoreEncryption: true });
+    const doc = await PDFDocument.load(await file!.arrayBuffer(), {
+      ignoreEncryption: true
+    });
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const png = await doc.embedPng(sig!);
     const today = new Date().toLocaleDateString();
@@ -216,7 +268,14 @@ export default function SignPdf(_p: ToolComponentProps) {
       const x = p.x * width;
       const y = height - p.y * height - h;
       page.drawImage(png, { x, y, width: w, height: h });
-      if (withDate) page.drawText(today, { x, y: y - 12, size: 9, font, color: rgb(0.2, 0.2, 0.2) });
+      if (withDate)
+        page.drawText(today, {
+          x,
+          y: y - 12,
+          size: 9,
+          font,
+          color: rgb(0.2, 0.2, 0.2)
+        });
     }
     return [pdfFile(await doc.save(), withSuffix(file!.name, 'firmato'))];
   };
@@ -237,13 +296,21 @@ export default function SignPdf(_p: ToolComponentProps) {
               {pt.sign.place}
             </Typography>
             <Stack direction="row" alignItems="center" spacing={1} mb={1}>
-              <IconButton disabled={pageIdx === 0} onClick={() => setPageIdx(pageIdx - 1)} aria-label={pt.sign.prev}>
+              <IconButton
+                disabled={pageIdx === 0}
+                onClick={() => setPageIdx(pageIdx - 1)}
+                aria-label={pt.sign.prev}
+              >
                 <Icon icon="material-symbols:chevron-left-rounded" />
               </IconButton>
               <Typography variant="body2">
                 {pt.page} {pageIdx + 1} {pt.of} {pdf.numPages}
               </Typography>
-              <IconButton disabled={pageIdx >= pdf.numPages - 1} onClick={() => setPageIdx(pageIdx + 1)} aria-label={pt.sign.next}>
+              <IconButton
+                disabled={pageIdx >= pdf.numPages - 1}
+                onClick={() => setPageIdx(pageIdx + 1)}
+                aria-label={pt.sign.next}
+              >
                 <Icon icon="material-symbols:chevron-right-rounded" />
               </IconButton>
               <Typography variant="caption" color="text.secondary">
@@ -256,9 +323,20 @@ export default function SignPdf(_p: ToolComponentProps) {
               onPointerDown={onPageDown}
               onPointerMove={onSigMove}
               onPointerUp={() => (drag.current = null)}
-              sx={{ boxShadow: 3, lineHeight: 0, touchAction: 'none', cursor: sig ? 'copy' : 'default', userSelect: 'none' }}
+              sx={{
+                boxShadow: 3,
+                lineHeight: 0,
+                touchAction: 'none',
+                cursor: sig ? 'copy' : 'default',
+                userSelect: 'none'
+              }}
             >
-              <img src={pageImg} alt="" style={{ width: '100%', pointerEvents: 'none' }} draggable={false} />
+              <img
+                src={pageImg}
+                alt=""
+                style={{ width: '100%', pointerEvents: 'none' }}
+                draggable={false}
+              />
               {sig &&
                 places
                   .filter((p) => p.page === pageIdx)
@@ -275,7 +353,8 @@ export default function SignPdf(_p: ToolComponentProps) {
                         left: `${p.x * 100}%`,
                         top: `${p.y * 100}%`,
                         width: `${p.w * 100}%`,
-                        outline: p.id === selected ? '2px dashed #1c64f2' : 'none',
+                        outline:
+                          p.id === selected ? '2px dashed #1c64f2' : 'none',
                         cursor: 'move',
                         touchAction: 'none'
                       }}
@@ -287,8 +366,26 @@ export default function SignPdf(_p: ToolComponentProps) {
                 <Typography variant="body2" color="text.secondary">
                   {pt.sign.size}
                 </Typography>
-                <Slider value={sel.w} min={0.08} max={0.8} step={0.01} onChange={(_, v) => setPlaces(places.map((p) => (p.id === sel.id ? { ...p, w: v as number } : p)))} />
-                <Button size="small" color="error" onClick={() => setPlaces(places.filter((p) => p.id !== sel.id))}>
+                <Slider
+                  value={sel.w}
+                  min={0.08}
+                  max={0.8}
+                  step={0.01}
+                  onChange={(_, v) =>
+                    setPlaces(
+                      places.map((p) =>
+                        p.id === sel.id ? { ...p, w: v as number } : p
+                      )
+                    )
+                  }
+                />
+                <Button
+                  size="small"
+                  color="error"
+                  onClick={() =>
+                    setPlaces(places.filter((p) => p.id !== sel.id))
+                  }
+                >
                   {pt.sign.remove}
                 </Button>
               </Box>
@@ -304,7 +401,14 @@ export default function SignPdf(_p: ToolComponentProps) {
             <Tab label={pt.sign.image} />
           </Tabs>
           {tab === 0 && <SignaturePad color={color} onChange={setSig} />}
-          {tab === 1 && <TextField fullWidth label={pt.sign.yourName} value={name} onChange={(e) => setName(e.target.value)} />}
+          {tab === 1 && (
+            <TextField
+              fullWidth
+              label={pt.sign.yourName}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          )}
           {tab === 2 && (
             <Button variant="outlined" component="label">
               {pt.sign.image}
@@ -328,13 +432,39 @@ export default function SignPdf(_p: ToolComponentProps) {
               />
             </Button>
           )}
-          {tab !== 2 && <ColorField label={pt.sign.color} value={color} onChange={setColor} />}
+          {tab !== 2 && (
+            <ColorField
+              label={pt.sign.color}
+              value={color}
+              onChange={setColor}
+            />
+          )}
           {sig && (
-            <Box mt={1} p={1} border="1px solid" borderColor="divider" borderRadius={2} bgcolor="#fff" textAlign="center">
-              <img src={sig} alt="" style={{ maxHeight: 70, maxWidth: '100%' }} />
+            <Box
+              mt={1}
+              p={1}
+              border="1px solid"
+              borderColor="divider"
+              borderRadius={2}
+              bgcolor="#fff"
+              textAlign="center"
+            >
+              <img
+                src={sig}
+                alt=""
+                style={{ maxHeight: 70, maxWidth: '100%' }}
+              />
             </Box>
           )}
-          <FormControlLabel control={<Switch checked={withDate} onChange={(e) => setWithDate(e.target.checked)} />} label={pt.sign.date} />
+          <FormControlLabel
+            control={
+              <Switch
+                checked={withDate}
+                onChange={(e) => setWithDate(e.target.checked)}
+              />
+            }
+            label={pt.sign.date}
+          />
         </Box>
       }
     />
