@@ -59,6 +59,8 @@ Codice in `src/benito/workspace/`. Obiettivo: apri un file e trovi tutte le modi
 - L'OCR scarica ancora motore e lingue da jsDelivr al primo uso, come lo strumento OCR precedente.
 
 ## In sospeso
-- Schermate uniche per foto, video e audio.
+- Schermate foto (`/foto`), video (`/video`) e audio (`/audio`): prima versione, da provare a fondo con file veri.
+- Strumenti nuovi da provare: verifica file, palette, confronto immagini.
+- I file aperti dalla home passano ancora da `/condividi` se non sono PDF.
 - Togliere i file della vecchia home, se Andrea è d'accordo.
 - Icona definitiva (la fornisce Andrea).
