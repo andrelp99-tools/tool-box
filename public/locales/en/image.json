@@ -403,5 +403,15 @@
     "title": "Crop for social media",
     "description": "Crop a picture to the exact size for Instagram, Stories, TikTok, WhatsApp, Facebook, YouTube and more, choosing the visible area with your finger.",
     "shortDescription": "Crop pictures to the right size for each social network"
+  },
+  "benitoPalette": {
+    "title": "Color palette",
+    "description": "Find the main colors of a photo and copy their codes.",
+    "shortDescription": "Main colors of a photo"
+  },
+  "benitoCompare": {
+    "title": "Compare images",
+    "description": "Overlay two images and compare them with a slider.",
+    "shortDescription": "Two images with a slider"
   }
 }

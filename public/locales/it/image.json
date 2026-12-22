@@ -403,5 +403,15 @@
     "title": "Ritaglia per social",
     "description": "Ritaglia una foto nella misura esatta per Instagram, Storie, TikTok, WhatsApp, Facebook, YouTube e altri, scegliendo col dito la parte visibile.",
     "shortDescription": "Ritaglia le foto nella misura giusta per ogni social"
+  },
+  "benitoPalette": {
+    "title": "Palette colori",
+    "description": "Trova i colori principali di una foto e copiane il codice.",
+    "shortDescription": "Colori principali di una foto"
+  },
+  "benitoCompare": {
+    "title": "Confronta immagini",
+    "description": "Metti due immagini una sopra l'altra e confrontale con un cursore.",
+    "shortDescription": "Due immagini con cursore"
   }
 }

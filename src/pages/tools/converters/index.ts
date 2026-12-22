@@ -1,3 +1,4 @@
+import { tool as benitoFileHash } from '../../../benito/tools/file-hash/meta';
 import { tool as convertersAudioConverter } from './audio-converter/meta';
 import { tool as convertersWebpConverter } from './convert-to-webp/meta';
 import { tool as convertersJpgConverter } from './convert-to-jpg/meta';
@@ -8,4 +9,8 @@ import { tool as benitoUniversalConverter } from '../../../benito/tools/converte
 void convertersAudioConverter;
 void convertersWebpConverter;
 void convertersJpgConverter;
-export const convertersTools = [benitoUniversalConverter, convertersGifConverter];
+export const convertersTools = [
+  benitoUniversalConverter,
+  convertersGifConverter,
+  benitoFileHash
+];

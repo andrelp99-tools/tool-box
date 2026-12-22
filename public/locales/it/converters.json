@@ -59,5 +59,10 @@
     "description": "Converti immagini, audio, video e documenti tra formati diversi, direttamente sul dispositivo. Immagini: JPG, PNG, WebP, AVIF, HEIC, GIF e altri (anche da foto RAW e HEIC). Audio: MP3, M4A, WAV, OGG, FLAC, AAC. Video: MP4, WebM, MKV, MOV, oppure estrai solo l'audio. Documenti: Word, Excel, PowerPoint, OpenDocument, PDF, Markdown, HTML, EPUB e altri.",
     "shortDescription": "Converti immagini, audio, video e documenti in qualsiasi formato",
     "longDescription": "Tutto avviene nel browser: ImageMagick (WebAssembly) per le immagini, WebCodecs per audio e video, LibreOffice, pandoc e PyMuPDF (WebAssembly) per i documenti. I file non lasciano mai il dispositivo. I motori dei documenti si scaricano solo la prima volta che servono."
+  },
+  "benitoFileHash": {
+    "title": "Verifica file",
+    "description": "Calcola l'impronta SHA di un file e confrontala con quella attesa.",
+    "shortDescription": "Impronta SHA di un file"
   }
 }
